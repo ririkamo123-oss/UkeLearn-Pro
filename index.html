@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UkeLearn</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* Custom styles for a clean, musical aesthetic */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f8f8;
+            color: #333333;
+        }
+        .accent-color { color: #8e44ad; } 
+        .btn-primary {
+            background-color: #8e44ad;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 10px rgba(142, 68, 173, 0.3);
+        }
+        .btn-primary:hover:not(:disabled) {
+            background-color: #7b379d;
+            box-shadow: 0 6px 12px rgba(142, 68, 173, 0.4);
+        }
+        .btn-primary:disabled {
+            background-color: #a0a0a0;
+            cursor: not-allowed;
+        }
+        .chord-level-btn {
+            background-color: #f7f7f7;
+            border: 2px solid #e0e0e0;
+            transition: all 0.2s;
+        }
+        .chord-level-btn.active {
+            background-color: #8e44ad;
+            color: white;
+            border-color: #7b379d;
+            font-weight: 700;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        .song-content-area {
+            background-color: #ffffff;
+            border: 1px solid #eeeeee;
+        }
+        .chord-line {
+            white-space: pre-wrap;
+            font-size: 1.1rem;
+            line-height: 2.2; /* Increased line-height for better chord readability */
+            padding-bottom: 1rem;
+            min-height: 200px;
+            font-family: 'Roboto Mono', monospace; /* Monospace font is better for chord alignment */
+            overflow-y: auto; /* Enable scroll for practice mode */
+            height: 60vh; /* Fixed height for practice mode */
+      }
+        .chord {
+            font-weight: 800;
+            color: #d9534f;
+            display: inline-block;
+            margin-right: 0.5rem;
+            user-select: none;
+        }
+        .audio-button {
+            @apply p-3 rounded-full bg-gray-200 text-gray-700 hover:bg-gray-300 transition duration-150 shadow-md;
+        }
+        /* Teleprompter CSS */
+        .teleprompter-mode {
+            height: 60vh;
+            overflow: hidden;
+            border: 2px solid #8e44ad;
+            position: relative;
+        }
+        .teleprompter-mode::-webkit-scrollbar {
+            display: none; /* Hide scrollbar in teleprompter mode */
+        }
+        
+        /* Modal Backdrop */
+        .modal-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Mobile Adjustments */
+        @media (max-width: 640px) {
+            .level-selector-group {
+                flex-direction: column;
+                gap: 0.5rem;
+            }
+        }
+    </style>
+    <!-- Phosphor Icons for Audio Controls -->
+    <script src="https://unpkg.com/@phosphor-icons/web@2.1.1/dist/umd/phosphor-icons.js"></script>
+</head>
+<body class="p-4 md:p-8 min-h-screen">
+
+    <!-- Premium/Donation Button Header Bar -->
+    <div class="flex justify-end space-x-3 mb-6 max-w-4xl mx-auto">
+        <button onclick="toggleDonationModal(true)" class="text-sm font-semibold px-4 py-2 rounded-full border border-gray-300 bg-white hover:bg-gray-50 transition duration-150 shadow-sm">
+            <i class="ph ph-hand-heart text-purple-600 mr-1"></i> Support the Developer
+          </button>
+        <button id="premiumBtn" onclick="togglePremiumModal(true)" class="text-sm font-bold px-4 py-2 rounded-full text-white bg-purple-600 hover:bg-purple-700 transition duration-150 shadow-lg">
+            Upgrade to Premium
+        </button>
+    </div>
+
+    <!-- Header and Search -->
+    <header class="text-center mb-12 max-w-lg mx-auto">
+        <h1 class="text-5xl font-extrabold accent-color mb-3">UkeLearn</h1>
+        <p class="text-xl text-gray-500 font-medium">Find chords for any song, tailored to your skill level.</p>
+    </header>
+
+    <!-- Search Area -->
+    <div class="max-w-xl mx-auto mb-12 p-2 rounded-2xl shadow-2xl bg-white flex flex-col sm:flex-row space-y-4 sm:space-y-0 sm:space-x-2">
+        <input
+            type="text"
+            id="songQuery"
+            placeholder="Search for a song title or artist..."
+            class="search-input flex-grow p-4 rounded-xl focus:outline-none"
+            onkeydown="if(event.key === 'Enter') searchSong()"
+        >
+        <button
+            id="searchButton"
+            onclick="searchSong()"
+            class="btn-primary text-white font-bold py-4 px-8 rounded-xl"
+        >
+            Search
+        </button>
+    </div>
+
+    <!-- Ad Simulation Area for Free Users -->
+    <div id="adSimulation" class="hidden max-w-4xl mx-auto mb-8 p-4 bg-yellow-100 border-l-4 border-yellow-500 rounded-lg text-center text-sm">
+        <p class="font-bold text-yellow-800">Sponsored Content</p>
+        <p>This space is reserved for a sponsor. Upgrade to Premium for an ad-free experience!</p>
+ <!-- Song Content and Loading -->
+    <div id="songContainer" class="max-w-4xl mx-auto">
+        <div id="loadingIndicator" class="hidden text-center text-2xl accent-color font-semibold py-12">
+            Transcribing and arranging the full song... this may take a moment!
+            <div class="animate-pulse mt-4 text-4xl">🎸</div>
+        </div>
+        
+        <div id="errorMessage" class="hidden text-center text-red-700 p-6 bg-red-100 rounded-xl shadow-md"></div>
+        
+        <div id="songDisplay" class="hidden song-content-area rounded-xl shadow-xl p-6 md:p-10">
+            <h2 id="songTitleDisplay" class="text-4xl font-extrabold text-gray-800 mb-2"></h2>
+            <p id="songArtistDisplay" class="text-xl text-gray-500 mb-6 border-b pb-4"></p>
+
+            <!-- Feature Controls -->
+            <div class="flex flex-wrap items-center justify-between mb-8 p-4 bg-gray-50 rounded-lg">
+                <div class="flex space-x-3 level-selector-group">
+                    <button class="chord-level-btn p-3 rounded-full text-sm sm:w-32" data-level="0" onclick="showLevel(0)">Beginner</button>
+                    <button class="chord-level-btn p-3 rounded-full text-sm sm:w-32" data-level="1" onclick="showLevel(1)">Intermediate</button>
+                    <button id="advancedBtn" class="chord-level-btn p-3 rounded-full text-sm sm:w-32" data-level="2" onclick="showLevel(2)">Advanced</button>
+                </div>
+
+                <!-- Transposition (Premium Feature) -->
+                <div id="transpositionControls" class="flex items-center space-x-2 mt-4 sm:mt-0 opacity-50">
+                    <label for="transposeSelect" class="text-sm font-medium text-gray-600">Transpose:</label>   
+              
+                        <select id="transposeSelect" onchange="transposeSong()" class="p-2 border rounded-lg text-sm">
+                        <option value="0">Original Key</option>
+                        <!-- Transposition options will be populated by JS -->
+                    </select>
+                </div>
+                
+                <!-- Teleprompter (Premium Feature) -->
+                <div id="teleprompterToggle" class="flex items-center space-x-2 mt-4 sm:mt-4 opacity-50">
+                    <label for="teleprompterSpeed" class="text-sm font-medium text-gray-600">Practice Mode:</label>
+                    <button id="teleprompterBtn" onclick="toggleTeleprompter()" class="p-2 border rounded-lg text-sm bg-gray-200 hover:bg-gray-300">
+                        Off
+                    </button>
+                </div>
+            </div>
+            
+            <div id="levelContent">
+                <div id="strummingDisplay" class="mb-6 p-4 bg-purple-50 text-gray-700 rounded-lg border-l-4 border-[#8e44ad]"></div>
+                <div id="requiredChords" class="mb-6 p-4 bg-yellow-50 text-gray-700 rounded-lg text-sm border-l-4 border-yellow-400"></div>
+
+                <!-- Main Content Area -->
+                <div class="relative">
+                    <!-- Audio Controls (Fixed on Left Corner - Premium) -->
+                    <div id="audioControlsContainer" class="absolute -left-16 bottom-0 flex flex-col space-y-2 p-2 hidden">
+                        <!-- Play/Pause/+10s buttons will be injected here if premium -->
+                    </div>
+                    
+                    <pre id="songLyricsChords" class="chord-line overflow-x-auto p-4 bg-gray-50 rounded-lg text-gray-800 shadow-inner"></pre>
+                </div>
+            </div>
+        </div>
+        
+        <div id="initialMessage" class="text-center py-20">
+            <p class="text-2xl text-gray-500 mb-4">Search for any song above to get started with UkeLearn.</p>
+            <p class="text-gray-400">Unlock Advanced chords, Pro Transposition, and hands-free practice with <span class="font-semibold accent-color">Premium.</span></p>
+        </div>
+    </div>
+
+    <!-- Dynamic Chord Diagram Reference -->
+    <div id="diagramsContainer" class="max-w-4xl mx-auto mt-10 p-6 bg-white rounded-xl shadow-xl hidden">
+        <h2 class="text-2xl font-bold accent-color mb-6 border-b pb-2">Chords Used in This Arrangement</h2>
+        <div id="chordDiagrams" class="flex flex-wrap justify-center gap-6">
+            <!-- Diagrams will be injected here -->
+        </div>
+    </div>
+    <!-- Modals (Hidden by default) -->
+
+    <!-- Premium Modal -->
+    <div id="premiumModal" class="modal-backdrop hidden" onclick="if(event.target.id === 'premiumModal') togglePremiumModal(false)">
+        <div class="bg-white p-8 rounded-xl max-w-md w-full shadow-2xl relative">
+            <h3 class="text-3xl font-extrabold accent-color mb-4">UkeLearn Premium</h3>
+            <p class="text-gray-600 mb-6">Unlock all features for a small monthly or annual fee. Simulated PayPal integration!</p>
+
+            <ul class="space-y-3 mb-6 text-gray-700">
+                <li class="flex items-center"><i class="ph ph-check-circle text-green-500 mr-2"></i> Ad-Free Experience</li>
+                <li class="flex items-center"><i class="ph ph-check-circle text-green-500 mr-2"></i> Advanced Chords (Level 3)</li>
+                <li class="flex items-center"><i class="ph ph-check-circle text-green-500 mr-2"></i> Pro Transposition & Teleprompter</li>
+                <li class="flex items-center"><i class="ph ph-check-circle text-green-500 mr-2"></i> **Full Audio Playback (Strum Along!)**</li>
+            </ul>
+
+            <button onclick="simulateSubscription('monthly')" class="w-full btn-primary text-white font-bold py-3 rounded-lg mb-3">
+                $4.99 / Month (Simulate PayPal Checkout)
+            </button>
+            <button onclick="simulateSubscription('annual')" class="w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 rounded-lg">
+                $49.99 / Year (Simulate PayPal Checkout)
+            </button>
+            <button onclick="togglePremiumModal(false)" class="text-sm text-gray-500 mt-4 w-full">No thanks, stick with Free</button>
+        </div>
+    </div>
+        <!-- Donation Modal -->
+    <div id="donationModal" class="modal-backdrop hidden" onclick="if(event.target.id === 'donationModal') toggleDonationModal(false)">
+        <div class="bg-white p-8 rounded-xl max-w-sm w-full shadow-2xl relative text-center">
+            <h3 class="text-2xl font-extrabold mb-4">Support the Developer</h3>
+            <p class="text-gray-600 mb-6">Love the app? Help keep the server running and buy me lunch!</p>
+            
+            <button onclick="simulateDonation(5)" class="w-full bg-yellow-400 hover:bg-yellow-500 text-gray-800 font-bold py-3 rounded-lg mb-3">
+                Donate $5 (Buy Me Lunch)
+            </button>
+            <button onclick="simulateDonation(15)" class="w-full bg-yellow-400 hover:bg-yellow-500 text-gray-800 font-bold py-3 rounded-lg mb-3">
+                Donate $15 (Support Development)
+            </button>
+            <p class="text-xs text-gray-500 mt-4">Simulated PayPal payment link.</p>
+            <button onclick="toggleDonationModal(false)" class="text-sm text-gray-500 mt-4 w-full">Close</button>
+        </div>
+    </div>
+    <script type="module">
+        // --- GLOBAL STATE & UTILITIES ---
+        
+        // Global State: Determined by simulated login/subscription status
+        let isPremium = localStorage.getItem('ukuleleMaestroPremium') === 'true';
+        let currentSongData = null; 
+        let transpositionShift = 0;
+        let teleprompterInterval = null;
+        let currentLevelIndex = 0;
+        
+        // Standard Ukulele Chord Definitions (GCEA tuning - 4th to 1st string)
+        // These are correct standard ukulele fingerings. [G, C, E, A]
+        const CHORD_DEFINITIONS = {
+            'C': [0, 0, 0, 3], 'G': [0, 2, 3, 2], 'Am': [2, 0, 0, 0], 'F': [2, 0, 1, 0],
+            'D': [2, 2, 2, 0], 'Em': [0, 4, 3, 2], 'A': [2, 1, 0, 0], 'Bb': [3, 2, 1, 1],
+            'Dm': [2, 2, 1, 0], 'C7': [0, 0, 0, 1], 'G7': [0, 2, 1, 2], 'E7': [1, 2, 0, 2],
+            'Cm': [0, 3, 3, 3], 'B7': [2, 4, 3, 2], 'Bm': [4, 2, 2, 2] 
+        };
+        const CHORD_ORDER = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+        /**
+         * Utility function to generate an SVG chord diagram for display.
+         * @param {string} chordName The name of the chord.
+         * @param {number[]} frets Array of 4 numbers [G, C, E, A] fret positions.
+         * @returns {string} SVG markup for the diagram.
+         */
+        function createChordSVG(chordName, frets) {
+    const svgWidth = 100;
+            const svgHeight = 120;
+            const numFrets = 4;
+            const numStrings = 4;
+            const margin = 10;
+            const fretSpacing = (svgHeight - margin) / numFrets;
+            const stringSpacing = (svgWidth - margin) / (numStrings - 1);
+            const fretZeroHeight = margin / 2;
+
+            let svg = `<svg width="${svgWidth}" height="${svgHeight}" viewBox="0 0 ${svgWidth} ${svgHeight}" xmlns="http://www.w3.org/2000/svg">`;
+            svg += `<rect x="0" y="0" width="${svgWidth}" height="${svgHeight}" fill="#fff" rx="5" stroke="#ccc" stroke-width="1"/>`;
+            
+            // Draw strings
+            for (let i = 0; i < numStrings; i++) {
+                const x = margin + i * stringSpacing;
+                svg += `<line x1="${x}" y1="${fretZeroHeight}" x2="${x}" y2="${svgHeight - margin}" stroke="#333" stroke-width="1.5"/>`;
+            }
+            // Draw frets (nut is thicker)
+            for (let i = 0; i < numFrets + 1; i++) {
+                const y = fretZeroHeight + i * fretSpacing;
+                svg += `<line x1="${margin}" y1="${y}" x2="${svgWidth - margin}" y2="${y}" stroke="${i === 0 ? '#333' : '#333'}" stroke-width="${i === 0 ? 4 : 1.5}"/>`;
+            }
+
+            const fretDotRadius = 6;
+            frets.forEach((fret, stringIndex) => {
+                if (fret > 0) {
+                    // Fret dot (fingered)
+                    const x = margin + stringIndex * stringSpacing;
+                                      const y = fretZeroHeight + fret * fretSpacing - (fretSpacing / 2);
+                    svg += `<circle cx="${x}" cy="${y}" r="${fretDotRadius}" fill="#8e44ad" stroke="#333" stroke-width="1"/>`;
+                } else if (fret === 0) {
+                    // Open string marker
+                    const x = margin + stringIndex * stringSpacing;
+                    svg += `<circle cx="${x}" cy="${fretZeroHeight/2}" r="3" fill="none" stroke="#333" stroke-width="2"/>`;
+                }
+            });
+            svg += `</svg>`;
+            return svg;
+        }
+       // --- MONETIZATION & UTILITY FUNCTIONS ---
+
+        function updatePremiumStatusUI() {
+            const premiumBtn = document.getElementById('premiumBtn');
+            const audioControlsContainer = document.getElementById('audioControlsContainer');
+            const adSimulation = document.getElementById('adSimulation');
+
+            if (window.adTimer) {
+                clearInterval(window.adTimer);
+            }
+
+            if (isPremium) {
+                premiumBtn.textContent = 'Premium Activated';
+                premiumBtn.disabled = true;
+                adSimulation.classList.add('hidden');
+                document.getElementById('advancedBtn').disabled = false;
+                document.getElementById('transpositionControls').classList.remove('opacity-50');
+                document.getElementById('teleprompterToggle').classList.remove('opacity-50');
+
+                // Render Premium Audio Controls
+                audioControlsContainer.classList.remove('hidden');
+                audioControlsContainer.innerHTML = `
+                    <audio id="songAudio" src="" preload="auto"></audio>
+                    <input type="url" id="audioSource" placeholder="Paste *your own* music URL here" class="w-32 p-1 mb-2 border rounded-md text-xs" value="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3">
+                    <button class="audio-button" onclick="document.getElementById('songAudio').play()" title="Play">
+                    <i class="ph ph-play-fill text-xl"></i>
+                    </button>
+                    <button class="audio-button" onclick="document.getElementById('songAudio').pause()" title="Pause">
+                        <i class="ph ph-pause-fill text-xl"></i>
+                    </button>
+                    <button class="audio-button" onclick="document.getElementById('songAudio').currentTime += 10" title="Forward 10 Seconds">
+                        <i class="ph ph-forward-ten-fill text-xl"></i>
+                    </button>
+                `;
+
+            } else {
+                premiumBtn.textContent = 'Upgrade to Premium';
+                premiumBtn.disabled = false;
+                document.getElementById('advancedBtn').disabled = true;
+                document.getElementById('transpositionControls').classList.add('opacity-50');
+                document.getElementById('teleprompterToggle').classList.add('opacity-50');
+                audioControlsContainer.classList.add('hidden');
+
+                // Start ad timer (30 seconds for demo)
+                const adIntervalMs = 30000; 
+                window.adTimer = setInterval(showAd, adIntervalMs);
+            }
+            if (currentSongData) {
+                showLevel(currentLevelIndex);
+            }
+        }
+
+        function showAd() {
+            if (!isPremium && document.getElementById('songDisplay').classList.contains('hidden') === false) {
+                document.getElementById('adSimulation').classList.remove('hidden');
+                setTimeout(() => {
+                    document.getElementById('adSimulation').classList.add('hidden');
+                }, 10000); // Show ad for 10 seconds
+            }
+        }
+        
+        window.togglePremiumModal = function(show) {
+            document.getElementById('premiumModal').classList.toggle('hidden', !show);
+        }
+
+              window.toggleDonationModal = function(show) {
+            document.getElementById('donationModal').classList.toggle('hidden', !show);
+        }
+
+        window.simulateSubscription = function(plan) {
+            isPremium = true;
+            localStorage.setItem('ukuleleMaestroPremium', 'true');
+            window.togglePremiumModal(false);
+            showCustomMessage(`🎉 Success! You are now a Premium UkeLearner! (Simulated ${plan} purchase)`, 'green');
+            updatePremiumStatusUI(); // Update UI immediately
+        }
+        
+        window.simulateDonation = function(amount) {
+            window.toggleDonationModal(false);
+            showCustomMessage(`🙏 Thank you for your generous donation of $${amount}! (Simulated)`, 'yellow');
+        }
+
+        function showCustomMessage(message, type) {
+            // Using a simple, temporary message box in the corner instead of alert()
+            let bgColor = type === 'green' ? 'bg-green-500' : 'bg-yellow-500';
+            let messageBox = document.createElement('div');
+            messageBox.className = `fixed bottom-5 right-5 p-4 rounded-lg text-white font-bold shadow-xl ${bgColor} z-[1001]`;
+            messageBox.textContent = message;
+            document.body.appendChild(messageBox);
+            setTimeout(() => {
+                messageBox.remove();
+            }, 5000);
+        }
+
+        // --- TRANSPOSE LOGIC (PREMIUM FEATURE) ---
+
+        /**
+         * Transposes a single chord by a given shift value.
+         */
+        function transposeChord(chord, shift) {
+            if (shift === 0) return chord;
+
+            // Regex extracts the root (A-G, possibly followed by # or b)
+            const rootMatch = chord.match(/([A-G][b#]?)/);
+            if (!rootMatch) return chord; 
+
+            const root = rootMatch[1];
+            const suffix = chord.substring(root.length);
+            
+            let rootIndex = CHORD_ORDER.indexOf(root);
+            
+            // Handle common enharmonic equivalents for initial lookup
+            if (rootIndex === -1) {
+                if (root === 'Db') rootIndex = CHORD_ORDER.indexOf('C#');
+                else if (root === 'Eb') rootIndex = CHORD_ORDER.indexOf('D#');
+                else if (root === 'Gb') rootIndex = CHORD_ORDER.indexOf('F#');
+                else if (root === 'Ab') rootIndex = CHORD_ORDER.indexOf('G#');
+                else if (root === 'Bb') rootIndex = CHORD_ORDER.indexOf('A#');
+                else return chord; 
+                    }
+            if (rootIndex === -1) return chord; // If still not found, return original
+
+            // Calculate new index
+            let newIndex = (rootIndex + shift) % CHORD_ORDER.length;
+            if (newIndex < 0) newIndex += CHORD_ORDER.length; 
+
+            const newRoot = CHORD_ORDER[newIndex];
+            return newRoot + suffix;
+        }
+
+        /**
+         * Transposes the entire song content and updates the display.
+         */
+        window.transposeSong = function() {
+            if (!isPremium) {
+                showCustomMessage("Pro Transposition is a Premium feature. Please subscribe to unlock.", 'yellow');
+                document.getElementById('transposeSelect').value = 0; 
+                return;
+            }
+            if (!currentSongData) return;
+
+            transpositionShift = parseInt(document.getElementById('transposeSelect').value);
+            
+            // Re-render the currently selected level, which applies the transposition
+            showLevel(currentLevelIndex);
+        }
+
+        // --- TELEPROMPTER LOGIC (PREMIUM FEATURE) ---
+        
+        let scrollSpeed = 0.5; // Pixels per interval for smooth scrolling
+        let scrollInterval = 20; // Milliseconds (50 frames per second)
+        
+        window.toggleTeleprompter = function() {
+            if (!isPremium) {
+                showCustomMessage("Interactive Practice Mode (Teleprompter) is a Premium feature. Please subscribe to unlock.", 'yellow');
+                return;
+            }
+            
+            const teleprompterBtn = document.getElementById('teleprompterBtn');
+            const contentEl = document.getElementById('songLyricsChords');
+
+            if (teleprompterInterval) {
+                // Stop mode
+                clearInterval(teleprompterInterval);
+                teleprompterInterval = null;
+                contentEl.classList.remove('teleprompter-mode');
+                contentEl.style.overflowY = 'auto'; // Restore scrollbar
+                teleprompterBtn.textContent = 'Off';
+                // Note: Not resetting scroll position here allows the user to stop, then restart from where they left off
+
+            } else {
+                // Start mode
+                contentEl.classList.add('teleprompter-mode');
+                contentEl.style.overflowY = 'hidden'; // Hide scrollbar
+                teleprompterBtn.textContent = 'Scrolling...';
+                // contentEl.scrollTop = 0; // If you want to force start from the top, uncomment this line.
+
+    teleprompterInterval = setInterval(() => {
+                    // Check if content is fully scrolled
+                    if (contentEl.scrollTop + contentEl.clientHeight >= contentEl.scrollHeight - 5) { // -5 tolerance
+                        clearInterval(teleprompterInterval);
+                        teleprompterInterval = null;
+                        teleprompterBtn.textContent = 'Done (Click to Reset)';
+                    } else {
+                        // Scroll down
+                        contentEl.scrollTop += scrollSpeed;
+                    }
+                }, scrollInterval);
+            }
+        }
+
+        // --- DISPLAY & RENDER FUNCTIONS ---
+
+        /**
+         * Populates the transposition dropdown based on the original key.
+         */
+        function populateTranspositionOptions() {
+            const selectEl = document.getElementById('transposeSelect');
+            selectEl.innerHTML = '<option value="0">Original Key</option>';
+            
+            // Upward transposition options
+            for (let i = 1; i < CHORD_ORDER.length; i++) {
+                selectEl.innerHTML += `<option value="${i}">+${i} (Up ${i} semitones)</option>`;
+            }
+            // Downward transposition options
+            for (let i = -1; i > -CHORD_ORDER.length; i--) {
+                selectEl.innerHTML += `<option value="${i}">${i} (Down ${Math.abs(i)} semitones)</option>`;
+            }
+        }
+
+        /**
+         * Displays the content and diagrams for the selected difficulty level, applying transposition if premium.
+         */
+        window.showLevel = function(levelIndex) {
+            if (!currentSongData || !currentSongData.levels || !currentSongData.levels[levelIndex]) return;
+
+            // Paywall check for Advanced Level (Level 2)
+            if (levelIndex === 2 && !isPremium) {
+                showCustomMessage("Advanced Chords is a Premium feature. Switching to Intermediate.", 'yellow');
+                // Fall back to Intermediate
+                currentLevelIndex = 1;
+                document.querySelector(`.chord-level-btn[data-level="${levelIndex}"]`)?.classList.remove('active');
+                document.querySelector(`.chord-level-btn[data-level="1"]`)?.classList.add('active');
+                return showLevel(1); 
+            }
+
+            // 1. Update Buttons and State
+            currentLevelIndex = levelIndex;
+            document.querySelectorAll('.chord-level-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelector(`.chord-level-btn[data-level="${levelIndex}"]`)?.classList.add('active');
+
+             const level = currentSongData.levels[levelIndex];
+            
+            // 2. Update Content Areas
+            const songLyricsChordsEl = document.getElementById('songLyricsChords');
+            const requiredChordsEl = document.getElementById('requiredChords');
+            const strummingDisplayEl = document.getElementById('strummingDisplay');
+            
+            // Display Strumming Pattern 
+            strummingDisplayEl.innerHTML = `<span class="font-bold">Strumming Pattern:</span> <span class="text-xl font-mono">${level.strummingPattern || 'Not available.'}</span>`;
+
+            let rawContent = level.chordsAndLyrics.trim();
+            let finalChords = level.requiredChords;
+
+            // Apply Transposition if Premium and shift is non-zero
+            if (isPremium && transpositionShift !== 0) {
+                // Regex to find and replace all chords in the content string
+                // Finds patterns like C, Am, F#, Bb, D7, Gmaj7, etc.
+                const chordRegex = /([A-G][b#]?(m|maj|min|sus|aug|dim|add|7)?[0-9]?)/g;
+                rawContent = rawContent.replace(chordRegex, (match) => transposeChord(match, transpositionShift));
+                
+                // Transpose the required chords list for display
+                finalChords = level.requiredChords.map(c => transposeChord(c, transpositionShift));
+                
+                // Remove duplicates after transposition for the displayed list
+                finalChords = [...new Set(finalChords)];
+            }
+            
+            // Post-process the text to highlight chords
+            let highlightedContent = rawContent;
+            // Matches a chord pattern followed by at least two spaces or a newline
+            highlightedContent = highlightedContent.replace(/([A-G][b#]?(m|maj|min|sus|aug|dim|add|7)?[0-9]?)( {2,}|\n)/g, (match, chord, suffix, separator) => {
+                // Basic validation check
+                if (chord.length > 0 && CHORD_ORDER.some(root => chord.startsWith(root) || chord.startsWith(root.replace('#', 'b')))) {
+                     return `<span class="chord">${chord}</span>${separator}`;
+                }
+                return match;
+            });
+
+         songLyricsChordsEl.innerHTML = highlightedContent;
+            requiredChordsEl.innerHTML = `<span class="font-bold">${level.levelName} Chords:</span> ${finalChords.join(', ')}`;
+
+
+            // 3. Update Chord Diagrams
+            const chordDiagramsEl = document.getElementById('chordDiagrams');
+            const diagramsContainer = document.getElementById('diagramsContainer');
+            chordDiagramsEl.innerHTML = '';
+            
+            if (finalChords.length > 0) {
+                diagramsContainer.classList.remove('hidden');
+                finalChords.forEach(chord => {
+                    // For diagram lookup, try to find the simplest definition.
+                    // Prioritize finding the exact match first.
+                    let diagramData = CHORD_DEFINITIONS[chord]; 
+                    let chordToDisplay = chord;
+
+                    if (!diagramData) {
+                        // Fallback: Strip complex suffixes for lookup (e.g. Dmaj7 -> D)
+                        const simpleRootMatch = chord.match(/([A-G][b#]?)(m)?/);
+                        if (simpleRootMatch) {
+                            const simpleRoot = simpleRootMatch[0]; // e.g., 'Am' or 'D'
+                            diagramData = CHORD_DEFINITIONS[simpleRoot];
+                        }
+                    }
+                    
+                    const diagramHtml = `
+                        <div class="p-3 rounded-lg text-center w-36 shadow-md border border-gray-100">
+                            <h3 class="font-extrabold text-2xl mb-2 text-gray-700">${chordToDisplay}</h3>
+                            <div class="mx-auto" style="width: 100px; height: 120px;">
+                                ${diagramData ? createChordSVG(chordToDisplay, diagramData) : `<div class="py-10 text-xs text-gray-500">Diagram unavailable.</div>`}
+                            </div>
+                        </div>
+                    `;
+                    chordDiagramsEl.innerHTML += diagramHtml;
+                });
+            } else {
+                diagramsContainer.classList.add('hidden');
+            }
+        };
+
+
+        /**
+       * Core function to fetch structured song data from the Gemini API.
+         */
+        window.searchSong = async function() {
+            const query = document.getElementById('songQuery').value.trim();
+            if (!query) return;
+
+            const loadingIndicator = document.getElementById('loadingIndicator');
+            const songDisplay = document.getElementById('songDisplay');
+            const initialMessage = document.getElementById('initialMessage');
+            const errorMessage = document.getElementById('errorMessage');
+            const searchButton = document.getElementById('searchButton');
+            const queryInput = document.getElementById('songQuery');
+            const diagramsContainer = document.getElementById('diagramsContainer');
+
+            // Reset UI state immediately
+            currentSongData = null;
+            transpositionShift = 0;
+            document.getElementById('transposeSelect').value = 0;
+            if (teleprompterInterval) toggleTeleprompter(); 
+
+            songDisplay.classList.add('hidden');
+            initialMessage.classList.add('hidden');
+            errorMessage.classList.add('hidden');
+            diagramsContainer.classList.add('hidden');
+            loadingIndicator.classList.remove('hidden');
+            searchButton.disabled = true;
+            searchButton.textContent = 'Searching...';
+            queryInput.disabled = true;
+            
+            // --- API Configuration ---
+            const systemPrompt = `You are an expert ukulele music arranger serving a global audience. Your task is to find the COMPLETE chords and lyrics for the user's song query and format them into three distinct difficulty levels for the ukulele (GCEA tuning).
+
+            1. **Beginner:** Simplify complex chords (e.g., replace F#m with Am, Bb with A, use C, G, Am, F, D, Dm as primary chords). Transpose to C, G, or D key if necessary for maximum ease.
+            2. **Intermediate:** Use standard chords, including common 7ths, sus chords, and simple barre chords (like Bm, F). Maintain the original key as closely as possible.
+            3. **Advanced:** Use the original key and sophisticated voicings, including maj7, minor7, dim, and inversions for rich texture.
+
+            For each level, the 'chordsAndLyrics' field MUST contain the COMPLETE song structure (Verse 1, Chorus, Bridge, etc.). The chords MUST be placed above the corresponding lyrics, using two spaces between each chord and lyric. The 'strummingPattern' MUST be a simple, descriptive instruction (e.g., D D U U D U). The response MUST be a valid JSON object matching the provided schema.`;
+
+            const userQuery = `Provide the COMPLETE ukulele chords, lyrics, and a suggested strumming pattern for the song: "${query}" in the three requested difficulty levels.`;
+            const apiKey = ""; 
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+            // Define the strict JSON schema
+            const responseSchema = {
+                type: "OBJECT",
+                properties: {
+                    "songTitle": { "type": "STRING" },
+                    "artist": { "type": "STRING" },
+                    "levels": {
+                        "type": "ARRAY",
+                        "items": {
+                            "type": "OBJECT",
+                            "properties": {
+                                "levelName": { "type": "STRING" },
+                                "requiredChords": { 
+                                    "type": "ARRAY", 
+                                    "items": { "type": "STRING" },
+                                },
+                "strummingPattern": { 
+                                    "type": "STRING", 
+                                    "description": "The recommended basic strumming pattern for this level (e.g., D D U U D U)."
+                                },
+                                "chordsAndLyrics": { 
+                                    "type": "STRING",
+                                    "description": "The complete song text with chords formatted above lyrics, using two spaces as separation."
+                                }
+                            },
+                            "required": ["levelName", "requiredChords", "strummingPattern", "chordsAndLyrics"]
+                        },
+                        "minItems": 3,
+                        "maxItems": 3
+                    }
+                },
+                "required": ["songTitle", "artist", "levels"]
+            };
+
+            const payload = {
+                contents: [{ parts: [{ text: userQuery }] }],
+                tools: [{ "google_search": {} }],
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: responseSchema
+                }
+            };
+
+            let responseData = null;
+            const maxRetries = 3;
+            let delay = 1000;
+
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        const errorBody = await response.text();
+                        throw new Error(`API error: ${response.status} - ${errorBody}`);
+                    }
+
+                    const result = await response.json();
+                    const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+                    
+                    if (jsonText) {
+                        responseData = JSON.parse(jsonText);
+                        
+                        // Check if the response matches the expected structure
+                        if (responseData.levels && responseData.levels.length === 3) {
+                             break; // Success
+                        }
+                    }
+
+                    throw new Error("API response text was empty, invalid JSON structure, or missing levels.");
+
+                } catch (error) {
+                 console.error(`Search attempt ${i + 1} failed.`, error.message);
+                    
+                    if (i === maxRetries - 1) {
+                        errorMessage.textContent = 'Search failed completely after multiple attempts. Please ensure the song title is clear and try again.';
+                        errorMessage.classList.remove('hidden');
+                    }
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2; 
+                }
+            }
+
+            // --- FINAL STATE CLEANUP ---
+            loadingIndicator.classList.add('hidden');
+            searchButton.disabled = false;
+            searchButton.textContent = 'Search';
+            queryInput.disabled = false;
+
+            if (responseData && responseData.levels && responseData.levels.length === 3) {
+                currentSongData = responseData;
+                
+                document.getElementById('songTitleDisplay').textContent = responseData.songTitle || query;
+                document.getElementById('songArtistDisplay').textContent = responseData.artist || 'Unknown Artist';
+                
+                songDisplay.classList.remove('hidden');
+                
+                // Show Beginner level by default
+                showLevel(0); 
+                
+                // Populate transposition options
+                populateTranspositionOptions();
+
+            } else if (!errorMessage.classList.contains('hidden')) {
+                // Error message already displayed
+            } else {
+                errorMessage.textContent = 'Search failed. The data retrieved was incomplete or corrupt. Please try a different song or artist.';
+                errorMessage.classList.remove('hidden');
+            }
+        };
+        
+         // --- INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // Check for premium status on load and update UI
+            updatePremiumStatusUI();
+
+            document.getElementById('initialMessage').classList.remove('hidden');
+            document.querySelector('.chord-level-btn[data-level="0"]').classList.add('active');
+            
+            // Link audio source input if premium and present
+            const audioControlsContainer = document.getElementById('audioControlsContainer');
+            if (isPremium && audioControlsContainer) {
+                 const audioSourceInput = audioControlsContainer.querySelector('#audioSource');
+                 const songAudio = audioControlsContainer.querySelector('#songAudio');
+                 if (audioSourceInput && songAudio) {
+                    audioSourceInput.addEventListener('change', () => {
+                        songAudio.src = audioSourceInput.value;
+                        songAudio.load();
+                    });
+                 }
+            }
+
+            // If not premium, ensure advanced features are disabled on load
+            if (!isPremium) {
+                document.getElementById('advancedBtn').disabled = true;
+            }
+        });
+
+    </script>
+</body>
+</html>
